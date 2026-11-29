@@ -331,6 +331,40 @@ class TestDataSetToJson:
             "Error while processing tag 00082128: Invalid value for VR IS: '5.25'"
         ) in caplog.text
 
+    def test_ambiguous_vr(self):
+        """Test ambiguous VRs are resolved in the JSON output."""
+        ds = Dataset()
+        ds.PixelRepresentation = 1
+        ds.BitsAllocated = 16
+        ds.SmallestImagePixelValue = -5
+        ds.PixelData = b"\x00\x01"
+        ds.LUTDescriptor = [1, 0, 16]
+        ds.LUTData = 5
+        ds.RedPaletteColorLookupTableDescriptor = [256, 0, 16]
+        item = Dataset()
+        item.LUTDescriptor = [2, 0, 16]
+        item.LUTData = b"\x00\x00\x01\x00"
+        ds.VOILUTSequence = [item]
+
+        ds_json = ds.to_json_dict()
+        assert ds_json["00280106"] == {"vr": "SS", "Value": [-5]}
+        assert ds_json["7FE00010"] == {"vr": "OW", "InlineBinary": "AAE="}
+        assert ds_json["00283002"] == {"vr": "SS", "Value": [1, 0, 16]}
+        assert ds_json["00283006"] == {"vr": "US", "Value": [5]}
+        assert ds_json["00281101"]["vr"] == "SS"
+        item_json = ds_json["00283010"]["Value"][0]
+        assert item_json["00283002"]["vr"] == "SS"
+        assert item_json["00283006"]["vr"] == "OW"
+
+        # the dataset itself is unchanged
+        assert ds["SmallestImagePixelValue"].VR == "US or SS"
+        assert ds["PixelData"].VR == "OB or OW"
+        assert item["LUTData"].VR == "US or OW"
+
+        # the VR can't be resolved without BitsAllocated
+        del ds.BitsAllocated
+        assert ds.to_json_dict()["7FE00010"]["vr"] == "OB or OW"
+
 
 class TestEmptyJsonValues:
     @pytest.mark.parametrize("vr", ["DS", "IS"])

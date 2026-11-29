@@ -47,6 +47,9 @@ Fixes
   to a dataset (:issue:`2221`).
 * Correctly handle empty components of multi-valued **DS** and **IS** elements when
   converting to and from JSON.
+* Fixed :meth:`Dataset.to_json() <pydicom.dataset.Dataset.to_json>` writing ambiguous
+  VRs such as ``"US or SS"`` instead of resolving them as is done when writing, and
+  failing for *LUT Data* set as an integer.
 * Correctly handle empty LUT data (:issue:`2238`).
 * Fixed data in the "unused" bits above *Bits Stored* sometimes being included in the returned
   pixel data for JPEG 2000 and JPEG-LS (:issue:`2260`).

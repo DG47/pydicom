@@ -3240,6 +3240,9 @@ class Dataset:  # noqa: PLW1641
                 json_key = f"{key:08X}"
                 try:
                     data_element = self[key]
+                    if data_element.VR in AMBIGUOUS_VR:
+                        data_element = self._json_element(data_element)
+
                     json_dataset[json_key] = data_element.to_json_dict(
                         bulk_data_element_handler=bulk_data_element_handler,
                         bulk_data_threshold=bulk_data_threshold,
@@ -3252,6 +3255,22 @@ class Dataset:  # noqa: PLW1641
                     logger.warning(f"Error while processing tag {json_key}: {exc}")
 
         return json_dataset
+
+    def _json_element(self, elem: DataElement) -> DataElement:
+        """Return a copy of `elem` with its ambiguous VR resolved, if possible.
+
+        The DICOM JSON Model requires a single VR, so the same correction
+        as when writing is used, without changing the dataset itself.
+        """
+        from pydicom.filewriter import correct_ambiguous_vr_element
+
+        try:
+            return cast(
+                DataElement, correct_ambiguous_vr_element(copy.copy(elem), self, True)
+            )
+        except AttributeError:
+            # the elements needed to resolve the VR are missing
+            return elem
 
     def to_json(
         self,
